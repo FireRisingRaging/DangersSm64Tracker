@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SMO Connection Map</title>
+<title>SM64 Tracker</title>
 <link rel="icon" href="assets/SM64_Arrow_sign.png">
 <style>
   :root {
@@ -150,6 +150,30 @@
     border-radius: var(--radius);
   }
 
+  /* ── Cluster headers (plain labels NOT connectable/markable nodes) ── */
+  .cluster-header {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: bold;
+    font-size: 0.85rem;
+    color: var(--text);
+    padding-bottom: 4px;
+    border-bottom: 2px solid transparent;
+    pointer-events: none;
+    user-select: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .cluster-header img {
+    height: 18px;
+    width: 18px;
+    object-fit: contain;
+    flex-shrink: 0;
+  }
+
   /* ── Nodes ───────────────────────────────────────────────────── */
   .map-node {
     position: absolute;
@@ -177,19 +201,6 @@
   .map-node.drag-target {
     border-color: var(--green);
     background: rgba(74, 222, 128, 0.15);
-  }
-
-  .map-node.kingdom-node {
-    font-weight: bold;
-    font-size: 0.85rem;
-    background: var(--bg-card2);
-    border-width: 2px;
-  }
-  .map-node.kingdom-node img {
-    height: 18px;
-    width: 18px;
-    object-fit: contain;
-    flex-shrink: 0;
   }
 
   .map-node.mark-green {
@@ -299,22 +310,115 @@
     user-select: none;
     pointer-events: none;
   }
+
+  /* ── Settings modal ─────────────────────────────────────────── */
+  #settings-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+  }
+  #settings-overlay.hidden { display: none; }
+
+  #settings-modal {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    width: min(380px, 90vw);
+    max-height: 80vh;
+    overflow-y: auto;
+    padding: 16px 18px;
+  }
+  #settings-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
+  }
+  #settings-modal-header h2 {
+    font-size: 1.05rem;
+  }
+
+  .settings-section-label {
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin: 16px 0 4px;
+  }
+  .settings-section-label:first-of-type { margin-top: 12px; }
+
+  .switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+  .switch-row:last-child { border-bottom: none; }
+
+  .switch {
+    position: relative;
+    display: inline-block;
+    width: 40px;
+    height: 22px;
+    flex-shrink: 0;
+  }
+  .switch input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    margin: 0;
+    cursor: pointer;
+  }
+  .switch-track {
+    position: absolute;
+    inset: 0;
+    background: var(--btn-bg);
+    border-radius: 999px;
+    transition: background 0.15s;
+  }
+  .switch-track::before {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--text-dim);
+    transition: transform 0.15s, background 0.15s;
+  }
+  .switch input:checked + .switch-track {
+    background: var(--accent);
+  }
+  .switch input:checked + .switch-track::before {
+    transform: translateX(18px);
+    background: #fff;
+  }
 </style>
 </head>
 <body>
 <div id="app">
 
   <div id="topbar">
-    <h1>SMO Connection Map</h1>
+    <h1>SM64 Tracker</h1>
     <button class="map-btn" id="btn-controls">Show Controls</button>
     <button class="map-btn active" id="btn-display">Hide Display</button>
+    <button class="map-btn" id="btn-settings">Settings</button>
     <button class="map-btn danger" id="btn-clear">Clear</button>
   </div>
 
   <div id="controls-panel" class="hidden">
     <ul>
       <li><strong>Left Mouse Button</strong> hold &amp; drag to connect stages.</li>
-      <li><strong>Double Left Mouse Button</strong> to disconnect a path. This disconnects the stage connected to the one clicked. e.g. with Cascade→Sand→Lake→Wooded→Lost, double-clicking Lake gives you two paths: Wooded→Lost and Cascade→Sand→Lake.</li>
+      <li><strong>Double Left Mouse Button</strong> to disconnect a path. This disconnects the stage connected to the one clicked. e.g. with BOB→WF→JRB→BBH→HMC, double-clicking JRB gives you two paths: BBH→HMC and BOB→WF→JRB.</li>
       <li><strong>Middle Mouse Button</strong> to mark/unmark a stage green. <strong>Right Mouse Button</strong> to mark/unmark a stage red.</li>
       <li>Scroll to zoom, drag empty space to pan.</li>
     </ul>
@@ -326,11 +430,50 @@
     <div id="canvas">
       <svg id="lines-layer"></svg>
     </div>
-    <div id="author-credit">Made by FireRisingRaging and gmo7</div>
+    <div id="author-credit">Made by FireRisingRaging</div>
     <div id="zoom-control">
       <input id="zoom-slider" type="range" min="60" max="120" value="80" step="1" title="Zoom">
       <span id="zoom-readout" title="Click to type a zoom value">80%</span>
       <input id="zoom-input" type="number" min="60" max="120" style="display:none">
+    </div>
+  </div>
+
+  <div id="settings-overlay" class="hidden">
+    <div id="settings-modal" role="dialog" aria-label="Settings">
+      <div id="settings-modal-header">
+        <h2>Settings</h2>
+        <button class="map-btn" id="settings-close">Close</button>
+      </div>
+
+      <div class="settings-section-label">Split into sub-zones</div>
+      <label class="switch-row">
+        <span>Tiny, Huge Island</span>
+        <span class="switch"><input type="checkbox" data-setting="splitTHI"><span class="switch-track"></span></span>
+      </label>
+      <label class="switch-row">
+        <span>Wet-Dry World</span>
+        <span class="switch"><input type="checkbox" data-setting="splitWDW"><span class="switch-track"></span></span>
+      </label>
+      <label class="switch-row">
+        <span>Tick Tock Clock</span>
+        <span class="switch"><input type="checkbox" data-setting="splitTTC"><span class="switch-track"></span></span>
+      </label>
+
+      <div class="settings-section-label">Show sections</div>
+      <label class="switch-row">
+        <span>Toad</span>
+        <span class="switch"><input type="checkbox" data-setting="showToad"><span class="switch-track"></span></span>
+      </label>
+      <label class="switch-row">
+        <span>Mips</span>
+        <span class="switch"><input type="checkbox" data-setting="showMips"><span class="switch-track"></span></span>
+      </label>
+
+      <div class="settings-section-label">Labels</div>
+      <label class="switch-row">
+        <span>Use short names</span>
+        <span class="switch"><input type="checkbox" data-setting="shortNames"><span class="switch-track"></span></span>
+      </label>
     </div>
   </div>
 
@@ -340,144 +483,200 @@
 'use strict';
 
 // ─────────────────────────────────────────────────────────────────
-// Data (mirrors app.js's LOADING_ZONES_TEMPLATE)
+// Data
 // ─────────────────────────────────────────────────────────────────
+// Splittable groups (splitKey set) collapse to a single `mergedName` node
+// when their setting is off, and expand to their full `zones` list when on.
+// Hideable groups (showKey set) disappear entirely header, box, and all 
+// when their setting is off.
 const LOADING_ZONES_TEMPLATE = {
-  'Cap': { color: '#fff500', icon: 'Cap.png', zones: { 'Orange': {}, 'Paragoomba': {}, 'Frog': {}, 'Rolling On': {} } },
-  'Cascade': { color: '#ff9900', icon: 'Cascade.png', zones: { 'Dino': {}, '2D': {}, 'Chain Chomp': {}, 'Swings': {}, 'Windy': {} } },
-  'Sand': { color: '#8bf12c', icon: 'Sand.png', zones: { "Icy Cave": {}, "Moe-eye": {}, "Shop": {}, "Employees": {}, "Slots": {}, "Rumble": {}, "Outfit": {}, "Jaxi Ruins": {}, "Bullet Bill": {}, "Gushen": {}, "Sphynx": {}, "Moving Platform": {}, "Rocket": {}, "Colossal Ruins": {} } },
-  'Lake': { color: '#e46cab', icon: 'Lake.png', zones: { "Poison Waves": {}, "Zipper": {}, "Grab Climb": {}, "Shop": {}, "Puzzle": {} } },
-  'Wooded': { color: '#1e65e7', icon: 'Wooded.png', zones: { "DW Odyssey": {}, "DW Red Maze": {}, "DW Pond": {}, "DW Treasure": {}, "DW Outfit": {}, "Rocket": {}, "Sheep": {}, "Tank": {}, "Vine Clouds": {}, "Breakdown": {}, "Invisible": {}, "Flooded Pipes": {}, "Flower Road": {}, "Treasure Room": {} } },
-  'Lost': { color: '#e71edd', icon: 'Lost.png', zones: { 'Wiggler': {}, 'Shop': {}, 'Klepto': {} } },
-  'Metro': { color: '#de7d5e', icon: 'Metro.png', zones: { "Yellow Shop": {}, "Purple Shop": {}, "Dino": {}, "Bullet Billding": {}, "Taxi": {}, "Notes": {}, "2D": {}, "Slots": {}, "People": {}, "Outfit": {}, "Rocket": {}, "Dark": {}, "Scaffolding": {}, "Scooter": {}, "Rotating Maze": {}, "RC Car": {} } },
-  'Snow': { color: '#e7930a', icon: 'Snow.png', zones: { "Puzzle": {}, "Capless": {}, "Rocket Flower": {}, "Iceburn": {}, "Flower Road": {}, "Tracewalking": {}, "Clouds": {}, "Outfit": {}, "Shop": {} } },
-  'Seaside': { color: '#b36fe9', icon: 'Seaside.png', zones: { "Well Enter": {}, "Well Exit": {}, "Rumble": {}, "Rocket": {}, "Outfit": {}, "Gushen": {}, "Sphynx": {}, "Pokio": {}, "Lava Rising": {}, "Sandy Bottom": {}, "Spinning Maze": {} } },
-  'Luncheon': { color: '#3fddbb', icon: 'Luncheon.png', zones: { "Magma Swamp": {}, "Forks": {}, "Cheese Rocks": {}, "Veggie Room": {}, "Slots": {}, "Shop": {}, "Outfit": {}, "Spinning Athletics": {}, "Lava Islands": {}, "Volcano Cave": {}, "Gears": {}, "Magma Path": {} } },
-  'Ruined': { color: '#ffd7e2', icon: 'Ruin.png', zones: { "Chargin' Chuck": {}, 'Rocket': {} } },
-  "Bowser's": { color: '#d3304c', icon: 'Bowser.png', zones: { "Jizo": {}, "Shop": {}, "Outfit": {}, "Treasure Room": {}, "Spinning Tower": {}, "Vine Clouds": {}, "Hexagon Tower": {}, "Wooden Tower": {} } },
-  'Mushroom': { color: '#fff672', icon: 'Star.png', zones: { "Shop": {}, "Castle Door": {}, "Outfit": {}, "Cloud Sea": {}, "Well": {}, "Knucklotec": {}, "Torkdrift": {}, "Mechawiggler": {}, "Octopus": {}, "Cookatiel": {}, "Dragon": {}, "Rocket": {} } },
-  'Darkside': { color: '#fff2c6', icon: 'Dark.png', zones: { 'Breakdown': {}, 'Invisible': {}, 'Vanishing': {}, 'Yoshi Siege': {}, 'Lava Rising': {}, 'Magma Swamp': {} } },
-  'Darkerside': { color: '#fff2c6', icon: 'Dark.png', zones: { 'End': {} } },
+  'Stages': {
+    color: '#ffffff', icon: 'Painting.png',
+    zones: [
+      { shortName: "BOB", longName: "Bob-omb Battlefield" },
+      { shortName: "WF", longName: "Whomp's Fortress" },
+      { shortName: "JRB", longName: "Jolly Roger Bay" },
+      { shortName: "CCM", longName: "Cool, Cool Mountain" },
+      { shortName: "BBH", longName: "Big Boo's Haunt" },
+      { shortName: "HMC", longName: "Hazy Maze Cave" },
+      { shortName: "LLL", longName: "Lethal Lava Land" },
+      { shortName: "SSL", longName: "Shifting Sand Land" },
+      { shortName: "DDD", longName: "Dire, Dire Docks" },
+      { shortName: "SL", longName: "Snowman's Land" },
+      { shortName: "TTM", longName: "Tall, Tall Mountain" },
+      { shortName: "RR", longName: "Rainbow Ride" },
+      { shortName: "BitDW", longName: "Bowser in the Dark World" },
+      { shortName: "BitFS", longName: "Bowser in the Fire Sea" },
+      { shortName: "BitS", longName: "Bowser in the Sky" },
+      { shortName: "Slide", longName: "Slide" },
+      { shortName: "Aqua", longName: "Aquarium" },
+      { shortName: "WMotR", longName: "Over Rainbow" },
+      { shortName: "WC", longName: "Wing cap" },
+      { shortName: "VC", longName: "Vanish cap" },
+      { shortName: "MC", longName: "Metal cap" },
+    ],
+  },
+  'Tiny, Huge Island': {
+    color: '#34eb6e', icon: 'Goomba.png',
+    splitKey: 'splitTHI',
+    mergedName: { shortName: "THI", longName: "Tiny, Huge Island" },
+    zones: [
+      { shortName: "THIB", longName: "THI Big" },
+      { shortName: "THIS", longName: "THI Small" },
+    ],
+  },
+  'Wet-Dry World': {
+    color: '#349beb', icon: 'Skeeter.png',
+    splitKey: 'splitWDW',
+    mergedName: { shortName: "WDW", longName: "Wet-Dry World" },
+    zones: [
+      { shortName: "WDW NW", longName: "WDW No Water" },
+      { shortName: "WDW MLW", longName: "WDW Mid-Level Water" },
+      { shortName: "WDW HLW", longName: "WDW High-Level Water" },
+    ],
+  },
+  'Tick Tock Clock': {
+    color: '#8d1ee7', icon: 'Tick.png',
+    splitKey: 'splitTTC',
+    mergedName: { shortName: "TTC", longName: "Tick Tock Clock" },
+    zones: [
+      { shortName: "TTC SC", longName: "TTC Stopped Clock" },
+      { shortName: "TTC SS", longName: "TTC Slow Speed" },
+      { shortName: "TTC RM", longName: "TTC Random Movement" },
+      { shortName: "TTC HS", longName: "TTC High Speed" },
+    ],
+  },
+  'Toad': {
+    color: '#eb4034', icon: 'Toad.png',
+    showKey: 'showToad',
+    zones: [
+      { shortName: "Toad 1", longName: "Toad 1" },
+      { shortName: "Toad 2", longName: "Toad 2" },
+      { shortName: "Toad 3", longName: "Toad 3" },
+    ],
+  },
+  'Mips': {
+    color: '#ebd234', icon: 'MIPS.png',
+    showKey: 'showMips',
+    zones: [
+      { shortName: "Mips 1", longName: "Mips 1" },
+      { shortName: "Mips 2", longName: "Mips 2" },
+    ],
+  },
 };
 
-const STORAGE_KEY = 'smo_map_state';
+const STORAGE_KEY = 'sm64_map_state';
+const SETTINGS_KEY = 'sm64_map_settings';
 
-// Dead-end zones rooms with no further connection (e.g. shops). Diagonal
-// hatching is applied to any zone listed here. To add more later, just add
-// another [kingdom, exact zone name] pair.
+// ─────────────────────────────────────────────────────────────────
+// Settings (persisted separately from the map state above)
+// ─────────────────────────────────────────────────────────────────
+// Flip these if you want a different out-of-the-box experience for anyone
+// who hasn't customized Settings yet. Has no effect once a person has
+// saved their own choices (those win once SETTINGS_KEY exists).
+const DEFAULT_SPLIT_THI = false;
+const DEFAULT_SPLIT_WDW = false;
+const DEFAULT_SPLIT_TTC = false;
+const DEFAULT_SHOW_TOAD = true;
+const DEFAULT_SHOW_MIPS = true;
+const DEFAULT_SHORT_NAMES = false;
+
+let settings = {
+  splitTHI: DEFAULT_SPLIT_THI,
+  splitWDW: DEFAULT_SPLIT_WDW,
+  splitTTC: DEFAULT_SPLIT_TTC,
+  showToad: DEFAULT_SHOW_TOAD,
+  showMips: DEFAULT_SHOW_MIPS,
+  shortNames: DEFAULT_SHORT_NAMES,
+};
+
+function loadSettings() {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    settings = { ...settings, ...data };
+  } catch (e) {
+    console.error('Failed to load settings:', e);
+  }
+}
+
+function saveSettings() {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch (e) {
+    console.error('Failed to save settings:', e);
+  }
+}
+
+// Dead-end zones rooms with no further connection (e.g. shops, one-way
+// switch stages). Diagonal hatching is applied to any zone listed here.
+// Add entries as [groupKey, zone shortName] pairs, matching the `zone:`
+// ids built in buildLayout below (e.g. ['Toad', 'Toad 1']).
 const DEAD_END_ZONES = [
-  ['Cascade', 'Dino'],
-  ['Sand', 'Shop'],
-  ['Sand', 'Employees'],
-  ['Sand', 'Slots'],
-  ['Sand', 'Rumble'],
-  ['Sand', 'Outfit'],
-  ['Sand', 'Sphynx'],
-  ['Sand', 'Colossal Ruins'],
-  ['Lake', 'Zipper'],
-  ['Lake', 'Shop'],
-  ['Lake', 'Puzzle'],
-  ['Wooded', 'DW Treasure'],
-  ['Wooded', 'DW Outfit'],
-  ['Wooded', 'Sheep'],
-  ['Wooded', 'Vine Clouds'],
-  ['Wooded', 'Breakdown'],
-  ['Lost', 'Shop'],
-  ['Lost', 'Klepto'],
-  ['Metro', 'Yellow Shop'],
-  ['Metro', 'Purple Shop'],
-  ['Metro', 'Notes'],
-  ['Metro', '2D'],
-  ['Metro', 'Slots'],
-  ['Metro', 'Dark'],
-  ['Metro', 'Rotating Maze'],
-  ['Metro', 'RC Car'],
-  ['Snow', 'Puzzle'],
-  ['Snow', 'Iceburn'],
-  ['Snow', 'Tracewalking'],
-  ['Snow', 'Clouds'],
-  ['Snow', 'Outfit'],
-  ['Snow', 'Shop'],
-  ['Seaside', 'Rumble'],
-  ['Seaside', 'Outfit'],
-  ['Seaside', 'Sphynx'],
-  ['Seaside', 'Sandy Bottom'],
-  ['Seaside', 'Spinning Maze'],
-  ['Luncheon', 'Cheese Rocks'],
-  ['Luncheon', 'Veggie Room'],
-  ['Luncheon', 'Slots'],
-  ['Luncheon', 'Shop'],
-  ["Bowser's", 'Shop'],
-  ["Bowser's", 'Outfit'],
-  ["Bowser's", 'Treasure Room'],
-  ["Bowser's", 'Vine Clouds'],
-  ["Bowser's", 'Hexagon Tower'],
-  ['Mushroom', 'Shop'],
-  ['Mushroom', 'Castle Door'],
-  ['Mushroom', 'Outfit'],
-  ['Mushroom', 'Cloud Sea'],
-  ['Mushroom', 'Well'],
-  ['Mushroom', 'Knucklotec'],
-  ['Mushroom', 'Torkdrift'],
-  ['Mushroom', 'Mechawiggler'],
-  ['Mushroom', 'Octopus'],
-  ['Mushroom', 'Cookatiel'],
-  ['Mushroom', 'Dragon'],
-  ['Mushroom', 'Rocket'],
-  ['Darkside', 'Breakdown'],
-  ['Darkerside', 'End'],
 ];
-const DEAD_END_IDS = new Set(DEAD_END_ZONES.map(([kingdom, zone]) => `zone:${kingdom}:${zone}`));
+const DEAD_END_IDS = new Set(DEAD_END_ZONES.map(([group, zone]) => `zone:${group}:${zone}`));
 
 // ─────────────────────────────────────────────────────────────────
 // Layout
 // ─────────────────────────────────────────────────────────────────
-const CLUSTER_COLS = 4;
+const CLUSTER_COLS = 3;
 const ZONE_COLS = 3;
 const NODE_W = 124, NODE_H = 30;
 const ZONE_GAP_X = 8, ZONE_GAP_Y = 7;
 const CLUSTER_PAD = 14;
 const CLUSTER_GAP_X = 46, CLUSTER_GAP_Y = 46;
-const KINGDOM_NODE_W = 150, KINGDOM_NODE_H = 36;
+const HEADER_H = 22, HEADER_GAP = 8;
 
-let nodes = {};       // id -> {id,label,kingdomKey,type,x,y,w,h,color,icon}
+let nodes = {};       // id -> {id,label,kingdomKey,type,x,y,w,h,color}
+let headers = [];     // {text,icon,color,x,y,w,h} plain labels, not nodes
 let canvasW = 2000, canvasH = 1400;
 let clusterBoxes = []; // {x,y,w,h}
 
 function buildLayout() {
   nodes = {};
+  headers = [];
   clusterBoxes = [];
 
-  const kingdomKeys = Object.keys(LOADING_ZONES_TEMPLATE);
+  const groupKeys = Object.keys(LOADING_ZONES_TEMPLATE);
   let x = 0, y = 0, rowMaxH = 0, col = 0, maxRight = 0, maxBottom = 0;
 
-  kingdomKeys.forEach((key) => {
+  groupKeys.forEach((key) => {
     const data = LOADING_ZONES_TEMPLATE[key];
-    const zoneNames = Object.keys(data.zones);
-    const rows = Math.ceil(zoneNames.length / ZONE_COLS);
+
+    // Hideable groups (Toad/Mips) disappear entirely when off.
+    if (data.showKey && !settings[data.showKey]) return;
+
+    // Splittable groups show either the single merged entry or the full
+    // zones list, depending on the setting.
+    const displayZones = (data.splitKey && !settings[data.splitKey])
+      ? [data.mergedName]
+      : data.zones;
+
+    const rows = Math.ceil(displayZones.length / ZONE_COLS);
     const clusterW = ZONE_COLS * NODE_W + (ZONE_COLS - 1) * ZONE_GAP_X + CLUSTER_PAD * 2;
-    const clusterH = KINGDOM_NODE_H + 10 + rows * NODE_H + Math.max(0, rows - 1) * ZONE_GAP_Y + CLUSTER_PAD * 2;
+    const clusterH = HEADER_H + HEADER_GAP + rows * NODE_H + Math.max(0, rows - 1) * ZONE_GAP_Y + CLUSTER_PAD * 2;
 
     clusterBoxes.push({ x, y, w: clusterW, h: clusterH });
     maxRight = Math.max(maxRight, x + clusterW);
     maxBottom = Math.max(maxBottom, y + clusterH);
 
-    const kingdomId = `kingdom:${key}`;
-    nodes[kingdomId] = {
-      id: kingdomId, label: key, kingdomKey: key, type: 'kingdom',
-      x: x + CLUSTER_PAD + (clusterW - CLUSTER_PAD * 2) / 2 - KINGDOM_NODE_W / 2,
-      y: y + CLUSTER_PAD, w: KINGDOM_NODE_W, h: KINGDOM_NODE_H,
-      color: data.color, icon: data.icon,
-    };
+    headers.push({
+      text: key, icon: data.icon, color: data.color,
+      x: x + CLUSTER_PAD, y: y + CLUSTER_PAD,
+      w: clusterW - CLUSTER_PAD * 2, h: HEADER_H,
+    });
 
-    zoneNames.forEach((zone, i) => {
+    displayZones.forEach((zone, i) => {
       const r = Math.floor(i / ZONE_COLS);
       const c = i % ZONE_COLS;
-      const zoneId = `zone:${key}:${zone}`;
+      const zoneId = `zone:${key}:${zone.shortName}`;
       nodes[zoneId] = {
-        id: zoneId, label: zone, kingdomKey: key, type: 'zone',
+        id: zoneId,
+        label: settings.shortNames ? zone.shortName : zone.longName,
+        kingdomKey: key, type: 'zone',
         x: x + CLUSTER_PAD + c * (NODE_W + ZONE_GAP_X),
-        y: y + CLUSTER_PAD + KINGDOM_NODE_H + 10 + r * (NODE_H + ZONE_GAP_Y),
+        y: y + CLUSTER_PAD + HEADER_H + HEADER_GAP + r * (NODE_H + ZONE_GAP_Y),
         w: NODE_W, h: NODE_H, color: data.color,
       };
     });
@@ -577,35 +776,68 @@ function renderClusterBackgrounds() {
   });
 }
 
+function renderHeaders() {
+  headers.forEach(h => {
+    const div = document.createElement('div');
+    div.className = 'cluster-header';
+    div.style.left = h.x + 'px';
+    div.style.top = h.y + 'px';
+    div.style.width = h.w + 'px';
+    div.style.height = h.h + 'px';
+    div.style.borderBottomColor = hexWithAlpha(h.color, 0.5);
+
+    if (h.icon) {
+      const img = document.createElement('img');
+      img.src = `assets/${h.icon}`;
+      img.alt = '';
+      div.appendChild(img);
+    }
+    const span = document.createElement('span');
+    span.textContent = h.text;
+    div.appendChild(span);
+
+    canvas.appendChild(div);
+  });
+}
+
 function renderNodes() {
   Object.values(nodes).forEach(n => {
     const el = document.createElement('div');
-    el.className = 'map-node' + (n.type === 'kingdom' ? ' kingdom-node' : '');
+    el.className = 'map-node';
     if (DEAD_END_IDS.has(n.id)) el.classList.add('dead-end');
     el.dataset.id = n.id;
     el.style.left = n.x + 'px';
     el.style.top = n.y + 'px';
     el.style.width = n.w + 'px';
     el.style.height = n.h + 'px';
-    el.style.borderColor = n.type === 'zone' ? hexWithAlpha(n.color, 0.5) : n.color;
-
-    if (n.type === 'kingdom' && n.icon) {
-      const img = document.createElement('img');
-      img.src = `assets/${n.icon}`;
-      img.alt = '';
-      el.appendChild(img);
-    }
+    el.style.borderColor = hexWithAlpha(n.color, 0.5);
 
     const label = document.createElement('span');
     label.className = 'node-label';
     label.textContent = n.label;
-    label.style.color = n.type === 'zone' ? n.color : 'var(--text)';
+    label.style.color = n.color;
     el.appendChild(label);
 
     canvas.appendChild(el);
     wireNodeEvents(el, n.id);
     applyMarkClass(n.id);
   });
+}
+
+function clearCanvasContent() {
+  canvas.querySelectorAll('.cluster-bg, .cluster-header, .map-node').forEach(el => el.remove());
+}
+
+function rebuildAndRender() {
+  buildLayout();
+  clearCanvasContent();
+  canvas.style.width = canvasW + 'px';
+  canvas.style.height = canvasH + 'px';
+  renderClusterBackgrounds();
+  renderHeaders();
+  renderNodes();
+  renderConnections();
+  renderDisplayPanel();
 }
 
 function hexWithAlpha(hex, alpha) {
@@ -692,17 +924,21 @@ function drawLine(p1, p2, color, withArrow) {
 // ─────────────────────────────────────────────────────────────────
 // Display panel (read-only chain summary)
 // ─────────────────────────────────────────────────────────────────
+// Guards against stale outgoing/incoming entries that point at a node
+// which isn't currently rendered (e.g. a merged-away split, or a hidden
+// Toad/Mips zone) those links are simply not walked until both ends are
+// visible again, so they can't crash the renderer below.
 function computeChains() {
   const allIds = Object.keys(nodes);
   const visited = new Set();
   const chains = [];
 
   allIds.forEach(id => {
-    if (incoming[id] || visited.has(id) || !outgoing[id]) return;
+    if (incoming[id] || visited.has(id) || !outgoing[id] || !nodes[outgoing[id]]) return;
     const chain = [id];
     visited.add(id);
     let cur = id;
-    while (outgoing[cur] && !visited.has(outgoing[cur])) {
+    while (outgoing[cur] && nodes[outgoing[cur]] && !visited.has(outgoing[cur])) {
       cur = outgoing[cur];
       chain.push(cur);
       visited.add(cur);
@@ -711,11 +947,11 @@ function computeChains() {
   });
 
   allIds.forEach(id => {
-    if (visited.has(id) || !outgoing[id]) return;
+    if (visited.has(id) || !outgoing[id] || !nodes[outgoing[id]]) return;
     const chain = [id];
     visited.add(id);
     let cur = id;
-    while (outgoing[cur] && outgoing[cur] !== id && !visited.has(outgoing[cur])) {
+    while (outgoing[cur] && nodes[outgoing[cur]] && outgoing[cur] !== id && !visited.has(outgoing[cur])) {
       cur = outgoing[cur];
       chain.push(cur);
       visited.add(cur);
@@ -745,8 +981,7 @@ function renderDisplayPanel() {
     chain.ids.forEach((id, idx) => {
       const span = document.createElement('span');
       span.textContent = nodes[id].label;
-      span.style.color = nodes[id].type === 'zone' ? nodes[id].color : 'var(--text)';
-      span.style.fontWeight = nodes[id].type === 'kingdom' ? 'bold' : 'normal';
+      span.style.color = nodes[id].color;
       row.appendChild(span);
       if (idx < chain.ids.length - 1) {
         const arrow = document.createElement('span');
@@ -1151,14 +1386,68 @@ document.getElementById('btn-clear').addEventListener('click', () => {
 });
 
 // ─────────────────────────────────────────────────────────────────
+// Settings modal
+// ─────────────────────────────────────────────────────────────────
+const settingsOverlay = document.getElementById('settings-overlay');
+const settingsInputs = document.querySelectorAll('#settings-modal input[data-setting]');
+
+function syncSettingsUI() {
+  settingsInputs.forEach(input => {
+    input.checked = !!settings[input.dataset.setting];
+  });
+}
+
+document.getElementById('btn-settings').addEventListener('click', () => {
+  syncSettingsUI();
+  settingsOverlay.classList.remove('hidden');
+});
+
+document.getElementById('settings-close').addEventListener('click', () => {
+  settingsOverlay.classList.add('hidden');
+});
+
+settingsOverlay.addEventListener('click', (e) => {
+  if (e.target === settingsOverlay) settingsOverlay.classList.add('hidden');
+});
+
+settingsInputs.forEach(input => {
+  input.addEventListener('change', () => {
+    onSettingChange(input.dataset.setting, input.checked);
+  });
+});
+
+function onSettingChange(key, value) {
+  const wasOn = !!settings[key];
+  settings[key] = value;
+  saveSettings();
+
+  // Hiding Toad/Mips actively clears any connections touching their
+  // zones, rather than just hiding them showing the section again
+  // later starts those zones with a clean slate.
+  if ((key === 'showToad' || key === 'showMips') && wasOn && !value) {
+    const groupKey = key === 'showToad' ? 'Toad' : 'Mips';
+    LOADING_ZONES_TEMPLATE[groupKey].zones.forEach(zone => {
+      const id = `zone:${groupKey}:${zone.shortName}`;
+      disconnectOutgoing(id);
+      disconnectIncoming(id);
+    });
+    saveMapState();
+  }
+
+  rebuildAndRender();
+}
+
+// ─────────────────────────────────────────────────────────────────
 // Init
 // ─────────────────────────────────────────────────────────────────
 function init() {
-  buildLayout();
+  loadSettings();
   loadMapState();
+  buildLayout();
   canvas.style.width = canvasW + 'px';
   canvas.style.height = canvasH + 'px';
   renderClusterBackgrounds();
+  renderHeaders();
   renderNodes();
   renderConnections();
   renderDisplayPanel();
